@@ -1,5 +1,6 @@
 package me.kingzombie;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -229,6 +230,12 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         ItemMeta meta = stack.getItemMeta();
         meta.setUnbreakable(true);
         stack.setItemMeta(meta);
+        if (material.name().endsWith("_SPEAR")) {
+            // Bỏ đòn tụ lực: zombie sẽ áp sát và đâm thường
+            stack.unsetData(DataComponentTypes.KINETIC_WEAPON);
+            // Bỏ tầm đánh riêng của giáo để không bị hụt khi đứng quá gần
+            stack.unsetData(DataComponentTypes.ATTACK_RANGE);
+        }
         return stack;
     }
 
