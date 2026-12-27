@@ -14,6 +14,7 @@ import org.bukkit.util.Vector;
 final class Phase2Skills extends SkillSet {
     private long chargeAt, globalAt, aweUntil, chargeUntil;
     private boolean aweUsed;
+    private long strikeAt;
     private LivingEntity chargeTarget;
     private Location chargeFrom;
 
@@ -32,6 +33,7 @@ final class Phase2Skills extends SkillSet {
             LivingEntity weakest = plugin.focus(48);
             if (weakest != null) plugin.boss.setTarget(weakest);
         }
+        if (aweUsed) press(now);
         if (now < globalAt || plugin.focus(32) == null) return;
         if (!aweUsed && plugin.boss.getHealth() <= 100) {
             awe(now);
@@ -40,6 +42,21 @@ final class Phase2Skills extends SkillSet {
             startCharge(now);
             chargeAt = now + 15_000;
             globalAt = now + 3000;
+        }
+    }
+
+    /** Sau uy áp: luôn lao vào mục tiêu và đánh liên tục, không lùi ra. */
+    private void press(long now) {
+        Zombie boss = plugin.boss;
+        LivingEntity target = boss.getTarget();
+        if (target == null || !target.isValid() || target.isDead()
+                || target.getWorld() != boss.getWorld() || target instanceof EnderDragon) return;
+        boss.getPathfinder().moveTo(target, 1.2);
+        if (now >= strikeAt && boss.getLocation().distanceSquared(target.getLocation()) <= 9
+                && boss.hasLineOfSight(target)) {
+            boss.swingMainHand();
+            boss.attack(target); // onBossAttack chỉnh sát thương như đòn thường
+            strikeAt = now + 800;
         }
     }
 
