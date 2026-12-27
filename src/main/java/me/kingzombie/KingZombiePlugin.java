@@ -11,6 +11,8 @@ import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -39,11 +41,11 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
 
     Zombie boss;
     final List<Zombie> guards = new ArrayList<>();
-    private BossBar bar;
+    private BossBar bar1, bar2; // mỗi phase một thanh máu
     private int phase;
     private boolean transforming, hit, spawning;
     private SkillSet skills;
-    private long despawnAt;
+    private long despawnAt, dragonHitAt;
     // [0] = sát thương ở phase 1, [1] = phase 2
     private final Map<UUID, double[]> damageMap = new HashMap<>();
     private SummonMenu menu;
@@ -86,6 +88,8 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         updateTicket();
         updateBar();
         if (transforming) return;
+        retarget();
+        attackDragon(t);
         skills.tick(t);
     }
 
@@ -176,8 +180,10 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         long t = now();
         despawnAt = t + getConfig().getLong("idle-despawn-minutes") * 60_000L;
         skills = new Phase1Skills(this, t);
-        bar = BossBar.bossBar(Component.text("King Zombie", NamedTextColor.GOLD), 1f,
+        bar1 = BossBar.bossBar(Component.text("King Zombie - Phase 1", NamedTextColor.GOLD), 1f,
                 BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+        bar2 = BossBar.bossBar(Component.text("King Zombie - Phase 2", NamedTextColor.RED), 1f,
+                BossBar.Color.RED, BossBar.Overlay.PROGRESS);
         broadcast("Kẻ trỗi dậy từ ngai vàng đã mục nát, hắn sẽ lấy lại vương quyền đã đánh mất, "
                 + "lấy những kẻ đã gọi hắn dậy để lót đường. Nhà vua đã trở lại, hãy truy tìm và đoạt lấy vương quyền (X: "
                 + loc.getBlockX() + ", Y: " + loc.getBlockY() + ", Z: " + loc.getBlockZ() + ")", NamedTextColor.GOLD);
@@ -392,8 +398,75 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
                 .toList();
     }
 
-    Player lowestHealth(double radius) {
-        return targets(radius).stream().min(Comparator.comparingDouble(Player::getHealth)).orElse(null);
+    /** Sinh vật khác boss được phép đánh: không tính quái thường, chỉ tính các boss. */
+    private boolean isPrey(Entity e) {
+        if (!(e instanceof Mob mob) || mob == boss || guards.contains(mob)) return false;
+        if (mob.isDead() || mob.isInvulnerable()) return false;
+        if (mob instanceof EnderDragon || mob instanceof Wither
+                || mob instanceof Warden || mob instanceof ElderGuardian) return true;
+        return !(mob instanceof Enemy);
+    }
+
+    private List<LivingEntity> creatures(double radius) {
+        Location center = boss.getLocation();
+        return boss.getNearbyEntities(radius, radius, radius).stream()
+                .filter(e -> isPrey(e) && e.getLocation().distanceSquared(center) <= radius * radius)
+                .map(e -> (LivingEntity) e)
+                .toList();
+    }
+
+    /** Mọi mục tiêu trong tầm, dùng cho skill diện rộng. */
+    List<LivingEntity> victims(double radius) {
+        List<LivingEntity> all = new ArrayList<>(targets(radius));
+        all.addAll(creatures(radius));
+        return all;
+    }
+
+    /** Mục tiêu đơn cho skill: còn người chơi trong 48 block thì chỉ chọn người chơi. */
+    LivingEntity focus(double radius) {
+        List<? extends LivingEntity> pool = targets(48).isEmpty() ? creatures(radius) : targets(radius);
+        return pool.stream().min(Comparator.comparingDouble((LivingEntity e) -> e.getHealth())).orElse(null);
+    }
+
+    /** Gây sát thương từ boss. Rồng Ender chỉ nhận sát thương nổ từ quái. */
+    void hurt(LivingEntity target, double amount) {
+        if (target instanceof EnderDragon) {
+            target.damage(amount, DamageSource.builder(DamageType.EXPLOSION)
+                    .withCausingEntity(boss).withDirectEntity(boss).build());
+        } else {
+            target.damage(amount, boss);
+        }
+    }
+
+    private void retarget() {
+        LivingEntity current = boss.getTarget();
+        List<Player> players = targets(48);
+        LivingEntity next;
+        if (!players.isEmpty()) {
+            if (current instanceof Player p && players.contains(p)) return;
+            next = nearest(players);
+        } else {
+            List<LivingEntity> others = creatures(32);
+            if (current != null && others.contains(current)) return;
+            next = nearest(others);
+        }
+        if (next != current) boss.setTarget(next);
+    }
+
+    private LivingEntity nearest(List<? extends LivingEntity> list) {
+        Location center = boss.getLocation();
+        return list.stream()
+                .min(Comparator.comparingDouble((LivingEntity e) -> e.getLocation().distanceSquared(center)))
+                .orElse(null);
+    }
+
+    /** Đòn đánh thường của zombie không trúng được rồng nên gây sát thương riêng mỗi giây. */
+    private void attackDragon(long t) {
+        if (t < dragonHitAt || !(boss.getTarget() instanceof EnderDragon dragon)) return;
+        if (dragon.getLocation().distanceSquared(boss.getLocation()) > 64) return;
+        boss.swingMainHand();
+        hurt(dragon, phase == 1 ? P1_DAMAGE : P2_DAMAGE);
+        dragonHitAt = t + 1000;
     }
 
     private void updateTicket() {
@@ -405,16 +478,24 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
     }
 
     private void updateBar() {
-        AttributeInstance max = boss.getAttribute(Attribute.MAX_HEALTH);
-        if (bar == null || max == null) return;
-        bar.progress((float) Math.clamp(boss.getHealth() / max.getValue(), 0.0, 1.0));
-        bar.color(phase == 1 ? BossBar.Color.YELLOW : BossBar.Color.RED);
-        bar.name(Component.text("King Zombie " + (int) Math.ceil(boss.getHealth()) + "/" + (int) max.getValue(),
-                NamedTextColor.GOLD));
+        if (bar1 == null || bar2 == null) return;
+        double health = boss.getHealth();
+        if (phase == 1) {
+            // Phase 1 kết thúc ở 12 máu nên thanh 1 cạn tại mốc đó
+            double left = Math.max(0, health - 12);
+            bar1.progress((float) Math.clamp(left / 588, 0.0, 1.0));
+            bar1.name(Component.text("King Zombie - Phase 1: " + (int) Math.ceil(left) + "/588", NamedTextColor.GOLD));
+            bar2.name(Component.text("King Zombie - Phase 2: 400/400", NamedTextColor.RED));
+        } else {
+            bar2.progress((float) Math.clamp(health / 400, 0.0, 1.0));
+            bar2.name(Component.text("King Zombie - Phase 2: " + (int) Math.ceil(health) + "/400", NamedTextColor.RED));
+        }
         Set<Player> near = new HashSet<>(targets(64));
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (near.contains(p)) p.showBossBar(bar);
-            else p.hideBossBar(bar);
+            if (near.contains(p) && phase == 1) p.showBossBar(bar1);
+            else p.hideBossBar(bar1);
+            if (near.contains(p)) p.showBossBar(bar2);
+            else p.hideBossBar(bar2);
         }
     }
 
@@ -425,11 +506,13 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
 
     private void removeBoss() {
         removeGuards();
-        if (bar != null) Bukkit.getOnlinePlayers().forEach(p -> p.hideBossBar(bar));
+        if (bar1 != null) Bukkit.getOnlinePlayers().forEach(p -> p.hideBossBar(bar1));
+        if (bar2 != null) Bukkit.getOnlinePlayers().forEach(p -> p.hideBossBar(bar2));
         if (boss != null) boss.remove();
         if (ticket != null) ticket.removePluginChunkTicket(this);
         boss = null;
-        bar = null;
+        bar1 = null;
+        bar2 = null;
         ticket = null;
         skills = null;
         damageMap.clear();

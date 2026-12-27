@@ -3,7 +3,7 @@ package me.kingzombie;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Zombie;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -21,12 +21,12 @@ final class Phase1Skills extends SkillSet {
 
     @Override
     void tick(long now) {
-        if (now < globalAt || plugin.lowestHealth(32) == null) return;
+        if (now < globalAt || plugin.focus(32) == null) return;
         if (now >= summonAt) {
             summonGuards();
             summonAt = now + 50_000;
             globalAt = now + 3000;
-        } else if (now >= roarAt && plugin.lowestHealth(6) != null) {
+        } else if (now >= roarAt && !plugin.victims(6).isEmpty()) {
             roar();
             roarAt = now + 30_000;
             globalAt = now + 3000;
@@ -59,9 +59,10 @@ final class Phase1Skills extends SkillSet {
         boss.getWorld().createExplosion(center, 3.0f, false, false, boss);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (plugin.boss != boss) return;
-            for (Player p : plugin.targets(6)) {
+            for (LivingEntity p : plugin.victims(6)) {
                 // Đẩy lùi II = thêm lực 1.0
-                p.knockback(1.0, center.getX() - p.getX(), center.getZ() - p.getZ());
+                p.knockback(1.0, center.getX() - p.getLocation().getX(),
+                        center.getZ() - p.getLocation().getZ());
                 p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 200, 0));
             }
         });
