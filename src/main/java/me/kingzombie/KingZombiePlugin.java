@@ -49,6 +49,8 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
     // [0] = sát thương ở phase 1, [1] = phase 2
     private final Map<UUID, double[]> damageMap = new HashMap<>();
     private SummonMenu menu;
+    // sinh vật (không phải người chơi) đã đánh nhà vua
+    private final Set<LivingEntity> attackers = new LinkedHashSet<>();
     private Chunk ticket;
 
     @Override
@@ -89,6 +91,7 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         updateBar();
         if (transforming) return;
         retarget();
+        commandGuards();
         attackDragon(t);
         skills.tick(t);
     }
@@ -128,9 +131,10 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         }, delay);
     }
 
-    private static void drawRing(Location center, double radius) {
-        for (int i = 0; i < 64; i++) {
-            double angle = Math.PI * 2 * i / 64;
+    static void drawRing(Location center, double radius) {
+        int points = (int) Math.max(64, radius * 8);
+        for (int i = 0; i < points; i++) {
+            double angle = Math.PI * 2 * i / points;
             center.getWorld().spawnParticle(Particle.FLAME,
                     center.getX() + Math.cos(angle) * radius, center.getY() + 0.2,
                     center.getZ() + Math.sin(angle) * radius, 2, 0.05, 0.15, 0.05, 0);
@@ -275,6 +279,11 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         if (boss == null || e.getEntity() != boss) return;
         if (e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
         if (transforming) { e.setCancelled(true); return; }
+
+        if (e.getDamageSource().getCausingEntity() instanceof LivingEntity foe
+                && !(foe instanceof Player) && foe != boss && !guards.contains(foe)) {
+            attackers.add(foe);
+        }
 
         boolean toPhase2 = phase == 1 && boss.getHealth() - e.getFinalDamage() <= 12;
         if (e.getDamageSource().getCausingEntity() instanceof Player attacker) {
@@ -480,23 +489,33 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
     private void updateBar() {
         if (bar1 == null || bar2 == null) return;
         double health = boss.getHealth();
-        if (phase == 1) {
-            // Phase 1 kết thúc ở 12 máu nên thanh 1 cạn tại mốc đó
-            double left = Math.max(0, health - 12);
-            bar1.progress((float) Math.clamp(left / 588, 0.0, 1.0));
-            bar1.name(Component.text("King Zombie - Phase 1: " + (int) Math.ceil(left) + "/588", NamedTextColor.GOLD));
-            bar2.name(Component.text("King Zombie - Phase 2: 400/400", NamedTextColor.RED));
-        } else {
-            bar2.progress((float) Math.clamp(health / 400, 0.0, 1.0));
-            bar2.name(Component.text("King Zombie - Phase 2: " + (int) Math.ceil(health) + "/400", NamedTextColor.RED));
-        }
-        Set<Player> near = new HashSet<>(targets(64));
+        // Phase 1 kết thúc ở 12 máu nên thanh 1 cạn tại mốc đó
+        if (phase == 1) bar1.progress((float) Math.clamp((health - 12) / 588, 0.0, 1.0));
+        else bar2.progress((float) Math.clamp(health / 400, 0.0, 1.0));
+        BossBar active = phase == 1 ? bar1 : bar2;
+        BossBar old = phase == 1 ? bar2 : bar1;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (near.contains(p) && phase == 1) p.showBossBar(bar1);
-            else p.hideBossBar(bar1);
-            if (near.contains(p)) p.showBossBar(bar2);
-            else p.hideBossBar(bar2);
+            p.hideBossBar(old);
+            // hiện cho mọi người chơi ở gần, kể cả Creative/Spectator
+            if (p.getWorld() == boss.getWorld()
+                    && p.getLocation().distanceSquared(boss.getLocation()) <= 64 * 64) p.showBossBar(active);
+            else p.hideBossBar(active);
         }
+    }
+
+    private void commandGuards() {
+        attackers.removeIf(a -> !a.isValid() || a.isDead() || a.getWorld() != boss.getWorld()
+                || a.getLocation().distanceSquared(boss.getLocation()) > 48 * 48);
+        if (attackers.isEmpty()) return;
+        LivingEntity foe = attackers.iterator().next();
+        for (Zombie guard : guards) {
+            if (guard.isValid() && guard.getTarget() != foe) guard.setTarget(foe);
+        }
+    }
+
+    static void firework(Location at, int count, double spread) {
+        at.getWorld().spawnParticle(Particle.FIREWORK, at.clone().add(0, 1, 0), count,
+                spread, 0.8, spread, 0.15);
     }
 
     void removeGuards() {
@@ -516,6 +535,7 @@ public final class KingZombiePlugin extends JavaPlugin implements Listener {
         ticket = null;
         skills = null;
         damageMap.clear();
+        attackers.clear();
         transforming = false;
     }
 

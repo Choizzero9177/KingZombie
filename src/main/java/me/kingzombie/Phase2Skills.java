@@ -1,6 +1,6 @@
 package me.kingzombie;
 
-import org.bukkit.Particle;
+import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.LivingEntity;
@@ -15,6 +15,7 @@ final class Phase2Skills extends SkillSet {
     private long chargeAt, globalAt, aweUntil, chargeUntil;
     private boolean aweUsed;
     private LivingEntity chargeTarget;
+    private Location chargeFrom;
 
     Phase2Skills(KingZombiePlugin plugin, long now) {
         super(plugin);
@@ -35,7 +36,7 @@ final class Phase2Skills extends SkillSet {
         if (!aweUsed && plugin.boss.getHealth() <= 100) {
             awe(now);
             globalAt = now + 1000;
-        } else if (now >= chargeAt) {
+        } else if (now >= chargeAt && plugin.focus(10) != null) {
             startCharge(now);
             chargeAt = now + 15_000;
             globalAt = now + 3000;
@@ -43,18 +44,23 @@ final class Phase2Skills extends SkillSet {
     }
 
     private void startCharge(long now) {
-        chargeTarget = plugin.focus(32);
+        chargeTarget = plugin.focus(10);
         if (chargeTarget == null) return;
         announce("Kẻ tiên phong vĩ đại");
         Zombie boss = plugin.boss;
         boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 2f, 1.2f);
+        chargeFrom = boss.getLocation();
+        KingZombiePlugin.firework(chargeFrom, 60, 0.5);
         chargeUntil = now + 1500;
     }
 
     private void tickCharge(long now) {
         Zombie boss = plugin.boss;
         LivingEntity p = chargeTarget;
-        if (now > chargeUntil || !p.isValid() || p.isDead() || p.getWorld() != boss.getWorld()) {
+        if (now > chargeUntil || !p.isValid() || p.isDead() || p.getWorld() != boss.getWorld()
+                || boss.getWorld() != chargeFrom.getWorld()
+                || boss.getLocation().distanceSquared(chargeFrom) >= 100) {
+            boss.setVelocity(new Vector());
             chargeTarget = null;
             return;
         }
@@ -67,13 +73,20 @@ final class Phase2Skills extends SkillSet {
             return;
         }
         boss.setVelocity(direction.normalize().multiply(1.1).setY(boss.isOnGround() ? 0.25 : -0.1));
-        boss.getWorld().spawnParticle(Particle.CRIT, boss.getLocation().add(0, 1, 0), 5);
+        KingZombiePlugin.firework(boss.getLocation(), 12, 0.3);
     }
 
     private void awe(long now) {
         aweUsed = true;
         aweUntil = now + 10_000;
         announce("Uy áp vương quyền");
+        Location center = plugin.boss.getLocation();
+        KingZombiePlugin.firework(center, 250, 3);
+        // Vòng lửa bán kính 20, đúng bằng tầm dính hiệu ứng, hiện trong 3 giây
+        for (long delay = 0; delay <= 60; delay += 10) {
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> KingZombiePlugin.drawRing(center, 20), delay);
+        }
         // Khô héo I trong 15s, giải được bằng sữa
         for (LivingEntity p : plugin.victims(20)) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 300, 0));

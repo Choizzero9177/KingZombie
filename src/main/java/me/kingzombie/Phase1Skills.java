@@ -47,6 +47,7 @@ final class Phase1Skills extends SkillSet {
                         Material.COPPER_LEGGINGS, Material.COPPER_BOOTS, Material.IRON_SWORD);
             }));
         }
+        KingZombiePlugin.firework(boss.getLocation(), 80, 1.5);
         boss.getWorld().playSound(boss.getLocation(), Sound.EVENT_RAID_HORN, 4f, 1f);
     }
 
@@ -55,6 +56,7 @@ final class Phase1Skills extends SkillSet {
         Zombie boss = plugin.boss;
         Location center = boss.getLocation();
         boss.getWorld().playSound(center, Sound.ENTITY_WARDEN_ROAR, 2f, 1f);
+        KingZombiePlugin.firework(center, 250, 3);
         // Sức nổ 3 = creeper; không lửa, không phá block
         boss.getWorld().createExplosion(center, 3.0f, false, false, boss);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
