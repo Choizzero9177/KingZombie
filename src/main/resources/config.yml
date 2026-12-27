@@ -1,0 +1,13 @@
+warning-seconds: 30
+idle-despawn-minutes: 30
+fight-despawn-minutes: 60
+# Thưởng top 1, 2, 3 sát thương (EssentialsX)
+top-rewards: [40000000, 20000000, 10000000]
+money-command: "eco give {player} {amount}"
+# Pet cho người last hit (0.5 = 50%).
+pet-chance: 0.5
+pet-command: "khopet give {player} zombie"
+# Chờ sau khi boss chết mới triệu hồi lại được
+summon-cooldown-minutes: 120
+# Tiền mua lại khi người last hit đã có pet Zombie
+pet-buyback: 10000000

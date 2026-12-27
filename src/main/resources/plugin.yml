@@ -1,0 +1,16 @@
+name: KingZombie
+version: '1.0'
+main: me.kingzombie.KingZombiePlugin
+api-version: '26.2'
+softdepend: [KhoPet, Essentials]
+commands:
+  tedan:
+    description: Mở menu triệu hồi King Zombie
+    usage: /tedan
+  kingzombie:
+    description: Spawn hoặc xoá boss King Zombie
+    usage: /kingzombie <spawn|remove>
+    permission: kingzombie.admin
+permissions:
+  kingzombie.admin:
+    default: op
