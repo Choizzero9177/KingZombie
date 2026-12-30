@@ -16,6 +16,6 @@ abstract class SkillSet {
     boolean isCharging(Player player) { return false; }
 
     protected void announce(String skill) {
-        Bukkit.broadcast(Component.text("[King Zombie] sử dụng kĩ năng \"" + skill + "\"!", NamedTextColor.RED));
+        Bukkit.broadcast(Component.text("[" + plugin.type.display + "] sử dụng kĩ năng \"" + skill + "\"!", NamedTextColor.RED));
     }
 }

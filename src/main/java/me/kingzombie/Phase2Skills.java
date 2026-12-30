@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.potion.PotionEffect;
@@ -47,7 +48,7 @@ final class Phase2Skills extends SkillSet {
 
     /** Sau uy áp: luôn lao vào mục tiêu và đánh liên tục, không lùi ra. */
     private void press(long now) {
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         LivingEntity target = boss.getTarget();
         if (target == null || !target.isValid() || target.isDead()
                 || target.getWorld() != boss.getWorld() || target instanceof EnderDragon) return;
@@ -64,7 +65,7 @@ final class Phase2Skills extends SkillSet {
         chargeTarget = plugin.focus(10);
         if (chargeTarget == null) return;
         announce("Kẻ tiên phong vĩ đại");
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 2f, 1.2f);
         chargeFrom = boss.getLocation();
         KingZombiePlugin.firework(chargeFrom, 60, 0.5);
@@ -72,7 +73,7 @@ final class Phase2Skills extends SkillSet {
     }
 
     private void tickCharge(long now) {
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         LivingEntity p = chargeTarget;
         if (now > chargeUntil || !p.isValid() || p.isDead() || p.getWorld() != boss.getWorld()
                 || boss.getWorld() != chargeFrom.getWorld()
@@ -108,7 +109,7 @@ final class Phase2Skills extends SkillSet {
         for (LivingEntity p : plugin.victims(20)) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 300, 0));
         }
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 0));
         boss.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 200, 0));
         boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1f, 1.3f);

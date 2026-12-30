@@ -22,7 +22,7 @@ final class SummonMenu implements Listener {
 
     private record Need(Material material, int amount, String name) {}
 
-    private static final List<Need> RECIPE = List.of(
+    private static final List<Need> ZOMBIE_RECIPE = List.of(
             new Need(Material.WITHER_SKELETON_SKULL, 1, "Đầu Wither"),
             new Need(Material.BLAZE_ROD, 4, "Que quỷ lửa"),
             new Need(Material.ENDER_EYE, 2, "Mắt Ender"),
@@ -31,8 +31,32 @@ final class SummonMenu implements Listener {
             new Need(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, "Mảnh nâng cấp netherite"),
             new Need(Material.ROTTEN_FLESH, 64, "Thịt zombie"));
 
+    private static final List<Need> EVOKER_RECIPE = List.of(
+            new Need(Material.TOTEM_OF_UNDYING, 1, "Totem bất tử"),
+            new Need(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, "Mảnh nâng cấp netherite"),
+            new Need(Material.NETHERITE_INGOT, 1, "Phôi netherite"),
+            new Need(Material.EMERALD, 64, "Ngọc lục bảo"),
+            new Need(Material.WITHER_SKELETON_SKULL, 1, "Đầu Wither"));
+
+    private static final List<Need> RAVAGER_RECIPE = List.of(
+            new Need(Material.WITHER_SKELETON_SKULL, 1, "Đầu Wither"),
+            new Need(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, "Mảnh nâng cấp netherite"),
+            new Need(Material.NETHERITE_INGOT, 1, "Phôi netherite"),
+            new Need(Material.GOLDEN_APPLE, 5, "Táo vàng"),
+            new Need(Material.LEATHER, 32, "Da thuộc"));
+
+    private static List<Need> recipe(BossType type) {
+        return switch (type) {
+            case EVOKER -> EVOKER_RECIPE;
+            case RAVAGER -> RAVAGER_RECIPE;
+            default -> ZOMBIE_RECIPE;
+        };
+    }
+
     private static final class Holder implements InventoryHolder {
+        private final BossType type;
         private Inventory inventory;
+        Holder(BossType type) { this.type = type; }
         @Override public Inventory getInventory() { return inventory; }
     }
 
@@ -40,15 +64,15 @@ final class SummonMenu implements Listener {
 
     SummonMenu(KingZombiePlugin plugin) { this.plugin = plugin; }
 
-    void open(Player player) {
-        Holder holder = new Holder();
+    void open(Player player, BossType type) {
+        Holder holder = new Holder(type);
         Inventory inv = Bukkit.createInventory(holder, 27, Component.text("Triệu hồi"));
         holder.inventory = inv;
         ItemStack pane = named(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int i = 0; i < 27; i++) {
             if (i < FIRST || i > LAST) inv.setItem(i, pane);
         }
-        List<Component> lore = RECIPE.stream()
+        List<Component> lore = recipe(type).stream()
                 .<Component>map(n -> Component.text(n.amount() + "x " + n.name(), NamedTextColor.GRAY))
                 .toList();
         inv.setItem(BUTTON, named(Material.NETHER_STAR, "Xác nhận", lore));
@@ -74,7 +98,7 @@ final class SummonMenu implements Listener {
         int slot = e.getRawSlot();
         if (slot < 0 || slot >= top.getSize() || isInput(slot)) return;
         e.setCancelled(true);
-        if (slot == BUTTON && e.getWhoClicked() instanceof Player p) trySummon(p, top);
+        if (slot == BUTTON && e.getWhoClicked() instanceof Player p) trySummon(p, top, ((Holder) top.getHolder()).type);
     }
 
     @EventHandler
@@ -85,15 +109,15 @@ final class SummonMenu implements Listener {
         }
     }
 
-    private void trySummon(Player player, Inventory inv) {
+    private void trySummon(Player player, Inventory inv, BossType type) {
         if (plugin.isBusy()) {
-            player.sendMessage(Component.text("Nhà Vua đang tồn tại, hãy thử lại sau.", NamedTextColor.RED));
+            player.sendMessage(Component.text("Đang có boss tồn tại, hãy thử lại sau.", NamedTextColor.RED));
             return;
         }
-        long wait = plugin.cooldownLeft();
+        long wait = plugin.cooldownLeft(type);
         if (wait > 0) {
             long minutes = (wait + 59_999) / 60_000;
-            player.sendMessage(Component.text("Ngai vàng còn trống, chờ thêm " + minutes + " phút.", NamedTextColor.RED));
+            player.sendMessage(Component.text(type.display + " chưa hồi phục, chờ thêm " + minutes + " phút.", NamedTextColor.RED));
             return;
         }
         if (player.getWorld().getEnvironment() != World.Environment.NORMAL) {
@@ -101,7 +125,7 @@ final class SummonMenu implements Listener {
             return;
         }
         List<String> missing = new ArrayList<>();
-        for (Need need : RECIPE) {
+        for (Need need : recipe(type)) {
             int have = 0;
             for (int i = FIRST; i <= LAST; i++) {
                 ItemStack item = inv.getItem(i);
@@ -113,7 +137,7 @@ final class SummonMenu implements Listener {
             player.sendMessage(Component.text("Còn thiếu: " + String.join(", ", missing), NamedTextColor.RED));
             return;
         }
-        for (Need need : RECIPE) {
+        for (Need need : recipe(type)) {
             int left = need.amount();
             for (int i = FIRST; i <= LAST && left > 0; i++) {
                 ItemStack item = inv.getItem(i);
@@ -124,7 +148,7 @@ final class SummonMenu implements Listener {
                 inv.setItem(i, item.getAmount() > 0 ? item : null);
             }
         }
-        plugin.summon(player.getLocation());
+        plugin.summon(player.getLocation(), type);
         plugin.getServer().getScheduler().runTask(plugin, () -> player.closeInventory());
     }
 

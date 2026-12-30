@@ -6,10 +6,14 @@ softdepend: [KhoPet, Essentials]
 commands:
   tedan:
     description: Mở menu triệu hồi King Zombie
-    usage: /tedan
+    usage: /tedan <kingzombie|evoker|ravager>
   kingzombie:
     description: Spawn hoặc xoá boss King Zombie
-    usage: /kingzombie <spawn|remove>
+    usage: /kingzombie <spawn [evoker]|remove>
+    permission: kingzombie.admin
+  ravager:
+    description: Spawn boss Quỷ Ngưu
+    usage: /ravager spawn
     permission: kingzombie.admin
 permissions:
   kingzombie.admin:

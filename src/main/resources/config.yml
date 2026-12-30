@@ -11,3 +11,12 @@ pet-command: "khopet give {player} zombie"
 summon-cooldown-minutes: 120
 # Tiền mua lại khi người last hit đã có pet Zombie
 pet-buyback: 10000000
+# Thần Trí Khởi Nguyên (Evoker): last hit quay 1 lần, mỗi lần tối đa 1 pet
+# 25% pet Vex, 25% pet Allay, 50% không nhận. Pet trùng thì mua lại giá pet-buyback.
+evoker-vex-chance: 0.25
+evoker-allay-chance: 0.25
+evoker-pet-command: "khopet give {player} {pet}"
+
+# Quỷ Ngưu: last hit nhận pet Bò (0.5 = 50%). Pet trùng thì mua lại giá pet-buyback.
+ravager-pet-chance: 0.5
+ravager-pet-command: "khopet give {player} cow"

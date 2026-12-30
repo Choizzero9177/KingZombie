@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Zombie;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -36,7 +37,7 @@ final class Phase1Skills extends SkillSet {
     private void summonGuards() {
         announce("Lời triệu gọi của nhà vua");
         plugin.removeGuards();
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
         for (int[] o : offsets) {
             Location loc = boss.getLocation().add(o[0], 0, o[1]);
@@ -53,7 +54,7 @@ final class Phase1Skills extends SkillSet {
 
     private void roar() {
         announce("Tiếng gầm của vương quyền");
-        Zombie boss = plugin.boss;
+        Mob boss = plugin.boss;
         Location center = boss.getLocation();
         boss.getWorld().playSound(center, Sound.ENTITY_WARDEN_ROAR, 2f, 1f);
         KingZombiePlugin.firework(center, 250, 3);
