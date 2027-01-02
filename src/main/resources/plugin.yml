@@ -1,20 +1,8 @@
-name: KingZombie
+name: PvPToggle
 version: '1.0'
-main: me.kingzombie.KingZombiePlugin
+main: me.server.pvptoggle.PvPToggle
 api-version: '26.2'
-softdepend: [KhoPet, Essentials]
 commands:
-  tedan:
-    description: Mở menu triệu hồi King Zombie
-    usage: /tedan <kingzombie|evoker|ravager>
-  kingzombie:
-    description: Spawn hoặc xoá boss King Zombie
-    usage: /kingzombie <spawn [evoker]|remove>
-    permission: kingzombie.admin
-  ravager:
-    description: Spawn boss Quỷ Ngưu
-    usage: /ravager spawn
-    permission: kingzombie.admin
-permissions:
-  kingzombie.admin:
-    default: op
+  pvp:
+    description: Bật/tắt PvP
+    usage: "/pvp <on|off>"
